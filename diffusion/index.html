@@ -1,0 +1,215 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NitroGen Explained (Vision → Action Foundation Model)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Reveal.js (CDN) -->
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/black.css">
+
+  <style>
+    .small { font-size: 0.7em; opacity: 0.9; }
+    .tiny  { font-size: 0.55em; opacity: 0.85; }
+    .pill  { display:inline-block; padding: 0.15em 0.5em; border: 1px solid #999; border-radius: 999px; font-size: 0.7em; opacity: 0.9; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    code { font-size: 0.9em; }
+  </style>
+</head>
+
+<body>
+<div class="reveal">
+  <div class="slides">
+
+    <!-- Slide 1 -->
+    <section>
+      <h2>NitroGen (nvidia/NitroGen)</h2>
+      <p class="pill">Vision → Action Foundation Model</p>
+      <p class="small">
+        NitroGen is by <strong>NVIDIA</strong> (not OpenAI).<br/>
+        <strong>Created by openAI</strong> (this slide deck was generated with ChatGPT).
+      </p>
+      <p class="tiny">Goal: explain “SigLIP2 + DiT, 493M params, 256×256 RGB → gamepad actions, trained on 40k hours of gameplay videos”.</p>
+    </section>
+
+    <!-- Slide 2 -->
+    <section>
+      <h3>What NitroGen is (in one line)</h3>
+      <p><strong>A vision-to-action policy model</strong> that maps pixels to controller actions.</p>
+      <ul class="small">
+        <li><strong>Input:</strong> game screen image</li>
+        <li><strong>Output:</strong> gamepad actions</li>
+        <li><strong>Training:</strong> imitation learning (behavior cloning) from large video data</li>
+        <li><strong>No language</strong> (so it’s VA, not VLA)</li>
+      </ul>
+    </section>
+
+    <!-- Slide 3 -->
+    <section>
+      <h3>Architecture overview</h3>
+      <div class="two-col">
+        <div>
+          <h4>1) Vision Transformer (SigLIP2)</h4>
+          <p class="small">
+            Turns a <strong>256×256 RGB frame</strong> into a rich scene representation (“what’s on screen, where, and how it’s arranged”).
+          </p>
+          <pre><code>image (3×256×256)
+  → patchify + embed
+  → self-attention layers
+  → visual tokens / embedding</code></pre>
+        </div>
+        <div>
+          <h4>2) Diffusion Matching Transformer (DiT)</h4>
+          <p class="small">
+            Generates <strong>human-like actions</strong> by refining noisy action guesses step-by-step (diffusion-style).
+          </p>
+          <pre><code>visual embedding + noisy action
+  → Transformer denoiser
+  → less-noisy action
+  → ... repeat ...
+  → final controller action</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section>
+      <h3>SigLIP2 (Vision Transformer): what it does</h3>
+      <p class="small">
+        A ViT-style encoder: split image into patches → embed → self-attention mixes global context.
+      </p>
+      <pre><code>Image → patches → vectors → Transformer → visual tokens</code></pre>
+      <ul class="small">
+        <li>Finds objects, UI elements, enemies, obstacles</li>
+        <li>Understands spatial layout (left/right/top/bottom)</li>
+        <li>Produces a representation the “action brain” can use</li>
+      </ul>
+    </section>
+
+    <!-- Slide 5 -->
+    <section>
+      <h3>DiT (Diffusion Transformer): why diffusion for actions?</h3>
+      <p class="small">
+        In many games, the same screen can have <strong>multiple valid actions</strong> (dodge vs block vs retreat).
+        Diffusion models help represent this “one-to-many” mapping better than a single deterministic head.
+      </p>
+      <pre><code>Start: a_T ~ Normal(0, I)   (random noisy action)
+Repeat: a_{t-1} = a_t - ε_θ(a_t, vision, t)
+End:   a_0  (final action)</code></pre>
+      <p class="tiny">Intuition: “guess an action, then refine it into something realistic given what you see.”</p>
+    </section>
+
+    <!-- Slide 6 -->
+    <section>
+      <h3>Parameters: 4.93 × 10^8 (≈ 493 million)</h3>
+      <ul class="small">
+        <li>That’s the total number of learnable weights in SigLIP2 + DiT + action heads.</li>
+        <li>Large enough to capture patterns across <strong>many game genres</strong>.</li>
+        <li>Similar “foundation model” idea to LLMs, but for <strong>control</strong>.</li>
+      </ul>
+      <p class="tiny">Rule of thumb: more parameters + more diverse data = better generalization (up to practical limits).</p>
+    </section>
+
+    <!-- Slide 7 -->
+    <section>
+      <h3>Inputs: 256×256 RGB images</h3>
+      <p class="small">
+        Each input is a single frame (or frames, depending on the setup) resized to 256×256 with 3 color channels.
+      </p>
+      <pre><code>Tensor shape: (3, 256, 256)</code></pre>
+      <ul class="small">
+        <li>High enough to see UI / small objects</li>
+        <li>Small enough to run efficiently on GPUs</li>
+        <li>No text prompt, no game state variables (pixels only)</li>
+      </ul>
+    </section>
+
+    <!-- Slide 8 -->
+    <section>
+      <h3>Outputs: Gamepad actions (21×16)</h3>
+      <p class="small">
+        Output includes:
+      </p>
+      <ul class="small">
+        <li><strong>2 joysticks</strong> → two 2D continuous vectors: (xL,yL) and (xR,yR)</li>
+        <li><strong>17 buttons</strong> → binary on/off presses</li>
+      </ul>
+      <p class="small">
+        The “<strong>21×16</strong>” shape is tied to the diffusion-style generation: multiple action dimensions × diffusion steps/bins.
+      </p>
+      <pre><code>Action dims: 21  (sticks + buttons representation)
+Diffusion steps/bins: 16
+→ model predicts/refines actions across steps</code></pre>
+      <p class="tiny">Exact packing can vary by implementation; the big idea is “diffusion-time” structure.</p>
+    </section>
+
+    <!-- Slide 9 -->
+    <section>
+      <h3>Training: 40,000 hours of internet gameplay video</h3>
+      <p class="small">
+        Training is primarily <strong>imitation learning</strong>:
+        learn to predict the actions humans took when seeing the same screen.
+      </p>
+      <pre><code>(frame, human_action) pairs
+→ supervised learning / behavior cloning
+(+ diffusion matching objective for action generation)</code></pre>
+      <ul class="small">
+        <li>No reward engineering required</li>
+        <li>No simulator required</li>
+        <li>Scales with available video data</li>
+      </ul>
+    </section>
+
+    <!-- Slide 10 -->
+    <section>
+      <h3>Is this VLA?</h3>
+      <p><strong>No</strong> — NitroGen is VA (Vision–Action).</p>
+      <div class="two-col">
+        <div>
+          <h4>VA (NitroGen)</h4>
+          <ul class="small">
+            <li>Vision ✅</li>
+            <li>Language ❌</li>
+            <li>Action ✅</li>
+          </ul>
+        </div>
+        <div>
+          <h4>VLA (e.g., robotics VLAs)</h4>
+          <ul class="small">
+            <li>Vision ✅</li>
+            <li>Language ✅ (instructions)</li>
+            <li>Action ✅</li>
+          </ul>
+        </div>
+      </div>
+      <p class="tiny">You could make it VLA by adding a text encoder + instruction conditioning.</p>
+    </section>
+
+    <!-- Slide 11 -->
+    <section>
+      <h3>One-sentence summary</h3>
+      <p class="small">
+        NitroGen uses a <strong>ViT (SigLIP2)</strong> to understand game frames and a <strong>Diffusion Transformer (DiT)</strong>
+        to generate realistic gamepad actions, trained by imitation on <strong>40,000 hours</strong> of gameplay videos.
+      </p>
+      <hr/>
+      <p class="small">
+        <strong>Created by openAI</strong> (slides). NitroGen itself is by NVIDIA.
+      </p>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: true
+  });
+</script>
+</body>
+</html>
+

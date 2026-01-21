@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Diffusion & DDPM | Computer Graphics</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #f0f8ff;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            height: 85vh;
+            position: relative;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            border-radius: 20px;
+            overflow: hidden;
+            background: rgba(25, 45, 65, 0.9);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            padding: 20px 30px;
+            background: rgba(15, 35, 55, 0.9);
+            border-bottom: 2px solid #3a86ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            font-size: 1.8rem;
+            color: #4cc9f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .header .subtitle {
+            font-size: 1rem;
+            color: #a3d5ff;
+            font-weight: normal;
+        }
+        
+        .slide-counter {
+            font-size: 1.2rem;
+            color: #ffb703;
+            font-weight: bold;
+        }
+        
+        .slide-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 40px;
+            opacity: 0;
+            transform: translateX(100px);
+            transition: opacity 0.8s, transform 0.8s;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        
+        .slide.active {
+            opacity: 1;
+            transform: translateX(0);
+            display: flex;
+        }
+        
+        .slide-title {
+            color: #ffb703;
+            font-size: 2.2rem;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #4361ee;
+            padding-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .slide-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+        
+        .text-content {
+            line-height: 1.6;
+            font-size: 1.15rem;
+        }
+        
+        .text-content p {
+            margin-bottom: 15px;
+        }
+        
+        .highlight {
+            color: #4cc9f0;
+            font-weight: bold;
+        }
+        
+        .definition-box {
+            background: rgba(58, 134, 255, 0.15);
+            border-left: 5px solid #4361ee;
+            padding: 20px;
+            border-radius: 0 10px 10px 0;
+            margin: 15px 0;
+        }
+        
+        .definition-title {
+            color: #ffb703;
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .ddpm-box {
+            background: rgba(255, 183, 3, 0.1);
+            border: 2px solid #ffb703;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .ddpm-box h3 {
+            color: #ffb703;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+        
+        .ddpm-sentence {
+            font-size: 1.4rem;
+            color: #4cc9f0;
+            font-weight: bold;
+            font-style: italic;
+            padding: 15px;
+            background: rgba(25, 45, 65, 0.7);
+            border-radius: 10px;
+        }
+        
+        .visualization {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 20px;
+        }
+        
+        .diffusion-process {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .diffusion-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 150px;
+        }
+        
+        .image-box {
+            width: 120px;
+            height: 120px;
+            border-radius: 10px;
+            background: #2c3e50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+            overflow: hidden;
+            border: 2px solid #3a86ff;
+        }
+        
+        .image-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .arrow {
+            color: #ffb703;
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+        
+        .step-label {
+            color: #a3d5ff;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px 30px;
+            background: rgba(15, 35, 55, 0.9);
+            border-top: 2px solid #3a86ff;
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, #3a86ff, #4361ee);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(58, 134, 255, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .btn-prev i {
+            margin-right: 5px;
+        }
+        
+        .btn-next i {
+            margin-left: 5px;
+        }
+        
+        .progress-bar {
+            flex: 1;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            margin: 0 30px;
+            align-self: center;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background: linear-gradient(90deg, #ffb703, #fb8500);
+            width: 0%;
+            transition: width 0.5s;
+            border-radius: 5px;
+        }
+        
+        .footer {
+            margin-top: 15px;
+            color: #a3d5ff;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        
+        .key-point {
+            background: rgba(76, 201, 240, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        
+        .key-point i {
+            color: #4cc9f0;
+            margin-top: 3px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                width: 95%;
+                height: 90vh;
+            }
+            
+            .slide {
+                padding: 25px;
+            }
+            
+            .slide-title {
+                font-size: 1.8rem;
+            }
+            
+            .text-content {
+                font-size: 1.05rem;
+            }
+            
+            .diffusion-step {
+                width: 100px;
+            }
+            
+            .image-box {
+                width: 80px;
+                height: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-project-diagram"></i> Computer Graphics: Image Diffusion & DDPM</h1>
+            <div class="slide-counter">Slide <span id="current-slide">1</span> of <span id="total-slides">8</span></div>
+        </div>
+        
+        <div class="slide-container">
+            <!-- Slide 1: Introduction -->
+            <div class="slide active" id="slide1">
+                <h2 class="slide-title"><i class="fas fa-image"></i> Introduction to Image Generation</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p>Welcome to this presentation on <span class="highlight">image diffusion models</span>, a revolutionary approach in computer graphics and machine learning for generating high-quality images.</p>
+                        
+                        <div class="definition-box">
+                            <div class="definition-title"><i class="fas fa-lightbulb"></i> What are diffusion models?</div>
+                            <p>Diffusion models are a class of generative models that learn to create data by reversing a gradual noising process. They've achieved remarkable success in generating photorealistic images from text descriptions or random noise.</p>
+                        </div>
+                        
+                        <p>In this presentation, we'll explore:</p>
+                        <div class="key-point">
+                            <i class="fas fa-check-circle"></i>
+                            <div>The fundamental concept of image diffusion</div>
+                        </div>
+                        <div class="key-point">
+                            <i class="fas fa-check-circle"></i>
+                            <div>How diffusion models learn to generate images</div>
+                        </div>
+                        <div class="key-point">
+                            <i class="fas fa-check-circle"></i>
+                            <div>What Denoising Diffusion Probabilistic Models (DDPM) are and what they try to achieve</div>
+                        </div>
+                    </div>
+                    
+                    <div class="visualization">
+                        <div class="image-box">
+                            <img src="https://images.unsplash.com/photo-1635070041078-e363dbe005cb?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="AI Generated Art">
+                        </div>
+                        <p class="step-label">Example of AI-generated image using diffusion</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Slide 2: What is Image Diffusion -->
+            <div class="slide" id="slide2">
+                <h2 class="slide-title"><i class="fas fa-random"></i> What is Image Diffusion?</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p><span class="highlight">Image diffusion</span> is a process inspired by thermodynamics where noise is gradually added to an image until it becomes pure random noise, then a neural network learns to reverse this process to generate new images.</p>
+                        
+                        <div class="definition-box">
+                            <div class="definition-title"><i class="fas fa-cogs"></i> The Diffusion Process</div>
+                            <p>The diffusion process consists of two main phases:</p>
+                            <p><strong>Forward diffusion:</strong> Gradually adds Gaussian noise to an image over many steps until it becomes indistinguishable from random noise.</p>
+                            <p><strong>Reverse diffusion:</strong> A neural network learns to denoise the image step-by-step, effectively "reconstructing" the original image from noise.</p>
+                        </div>
+                        
+                        <p>Think of it like taking a clear photograph and adding more and more visual static until it becomes pure TV static. The model learns how to remove that static to recover the original image.</p>
+                    </div>
+                    
+                    <div class="visualization">
+                        <div class="diffusion-process">
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1508921912186-1d1a45ebb3c1?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Original Image">
+                                </div>
+                                <div class="step-label">Original Image</div>
+                            </div>
+                            
+                            <div class="arrow">→</div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Slightly Noisy">
+                                </div>
+                                <div class="step-label">Slightly Noisy</div>
+                            </div>
+                            
+                            <div class="arrow">→</div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Very Noisy">
+                                </div>
+                                <div class="step-label">Very Noisy</div>
+                            </div>
+                            
+                            <div class="arrow">→</div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <div style="background: linear-gradient(45deg, #333, #666); width: 100%; height: 100%;"></div>
+                                </div>
+                                <div class="step-label">Pure Noise</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Slide 3: Forward Diffusion -->
+            <div class="slide" id="slide3">
+                <h2 class="slide-title"><i class="fas fa-forward"></i> Forward Diffusion Process</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p>The <span class="highlight">forward diffusion process</span> is a fixed Markov chain that gradually adds Gaussian noise to an image over T timesteps.</p>
+                        
+                        <div class="definition-box">
+                            <div class="definition-title"><i class="fas fa-chart-line"></i> Mathematical Formulation</div>
+                            <p>At each timestep t, we add a small amount of noise to the image from the previous step:</p>
+                            <p><strong>q(xₜ | xₜ₋₁) = N(xₜ; √(1-βₜ) xₜ₋₁, βₜ I)</strong></p>
+                            <p>Where βₜ is a small positive constant that determines how much noise is added at step t, and N denotes the Gaussian distribution.</p>
+                        </div>
+                        
+                        <p>Key properties of forward diffusion:</p>
+                        <div class="key-point">
+                            <i class="fas fa-info-circle"></i>
+                            <div>It's a <strong>deterministic process</strong> - no learning involved</div>
+                        </div>
+                        <div class="key-point">
+                            <i class="fas fa-info-circle"></i>
+                            <div>After enough steps (typically T=1000), the image becomes <strong>pure Gaussian noise</strong></div>
+                        </div>
+                        <div class="key-point">
+                            <i class="fas fa-info-circle"></i>
+                            <div>The noise schedule (β values) controls how quickly noise is added</div>
+                        </div>
+                    </div>
+                    
+                    <div class="visualization">
+                        <div class="image-box" style="width: 200px; height: 150px; margin: 0 auto;">
+                            <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                                <div style="font-size: 3rem; color: #4cc9f0;">x₀</div>
+                                <div style="display: flex; align-items: center; margin-top: 10px;">
+                                    <div>→</div>
+                                    <div style="margin: 0 10px; color: #ffb703;">+ε₁</div>
+                                    <div>→</div>
+                                </div>
+                                <div style="font-size: 2.5rem; color: #4cc9f0;">x₁</div>
+                                <div style="display: flex; align-items: center; margin-top: 5px;">
+                                    <div>→</div>
+                                    <div style="margin: 0 10px; color: #ffb703;">+ε₂</div>
+                                    <div>→</div>
+                                </div>
+                                <div style="font-size: 2rem; color: #4cc9f0;">x₂</div>
+                                <div style="margin-top: 5px; font-size: 0.8rem;">... continues for T steps</div>
+                            </div>
+                        </div>
+                        <p class="step-label">Forward diffusion as a Markov chain</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Slide 4: Reverse Diffusion -->
+            <div class="slide" id="slide4">
+                <h2 class="slide-title"><i class="fas fa-backward"></i> Reverse Diffusion Process</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p>The <span class="highlight">reverse diffusion process</span> is where the machine learning happens. A neural network learns to predict and remove the noise added at each forward step.</p>
+                        
+                        <div class="definition-box">
+                            <div class="definition-title"><i class="fas fa-brain"></i> Learning to Denoise</div>
+                            <p>The neural network learns to approximate the reverse distribution:</p>
+                            <p><strong>pθ(xₜ₋₁ | xₜ) ≈ q(xₜ₋₁ | xₜ, x₀)</strong></p>
+                            <p>In practice, the network is trained to predict the noise ε that was added at each step, given a noisy image xₜ and the timestep t.</p>
+                        </div>
+                        
+                        <p>During training:</p>
+                        <div class="key-point">
+                            <i class="fas fa-robot"></i>
+                            <div>We take a clean image and add noise to it for a random timestep t</div>
+                        </div>
+                        <div class="key-point">
+                            <i class="fas fa-robot"></i>
+                            <div>The neural network tries to predict the noise that was added</div>
+                        </div>
+                        <div class="key-point">
+                            <i class="fas fa-robot"></i>
+                            <div>The difference between predicted and actual noise is used to update the network weights</div>
+                        </div>
+                        
+                        <p>Once trained, we can generate new images by starting with pure noise and repeatedly applying the learned denoising process.</p>
+                    </div>
+                    
+                    <div class="visualization">
+                        <div class="diffusion-process">
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <div style="background: linear-gradient(45deg, #333, #666); width: 100%; height: 100%;"></div>
+                                </div>
+                                <div class="step-label">Pure Noise</div>
+                            </div>
+                            
+                            <div class="arrow">←</div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Denoising Step 1">
+                                </div>
+                                <div class="step-label">Denoising Step 1</div>
+                            </div>
+                            
+                            <div class="arrow">←</div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Denoising Step 2">
+                                </div>
+                                <div class="step-label">Denoising Step 2</div>
+                            </div>
+                            
+                            <div class="arrow">←</div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1508921912186-1d1a45ebb3c1?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Final Image">
+                                </div>
+                                <div class="step-label">Final Generated Image</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Slide 5: What is DDPM? -->
+            <div class="slide" id="slide5">
+                <h2 class="slide-title"><i class="fas fa-question-circle"></i> What is DDPM?</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p><span class="highlight">Denoising Diffusion Probabilistic Models (DDPM)</span> are a specific formulation of diffusion models introduced by Ho et al. in 2020 that simplified training and achieved impressive results.</p>
+                        
+                        <div class="definition-box">
+                            <div class="definition-title"><i class="fas fa-clipboard-list"></i> Key Contributions of DDPM</div>
+                            <p>DDPM introduced several important simplifications:</p>
+                            <p>1. Using a fixed linear noise schedule (β increases linearly)</p>
+                            <p>2. Training the model to predict the noise directly (rather than the mean of the reverse process)</p>
+                            <p>3. Using a simplified loss function (mean squared error on noise prediction)</p>
+                        </div>
+                        
+                        <p>DDPM demonstrated that diffusion models could generate high-quality images competitive with Generative Adversarial Networks (GANs) while being more stable to train.</p>
+                    </div>
+                    
+                    <div class="ddpm-box">
+                        <h3><i class="fas fa-bullseye"></i> What DDPM is trying to do (in one sentence):</h3>
+                        <div class="ddpm-sentence">
+                            DDPM learns to generate realistic images by training a neural network to reverse a gradual noising process, effectively transforming random noise into structured data through iterative denoising.
+                        </div>
+                    </div>
+                    
+                    <div class="text-content">
+                        <p>Essentially, DDPM trains a model to systematically remove noise from a completely noisy image, step by step, until a clear, realistic image emerges.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Slide 6: DDPM Training Process -->
+            <div class="slide" id="slide6">
+                <h2 class="slide-title"><i class="fas fa-graduation-cap"></i> DDPM Training Process</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p>Training a DDPM involves teaching a neural network to predict the noise added at each timestep of the forward diffusion process.</p>
+                        
+                        <div class="definition-box">
+                            <div class="definition-title"><i class="fas fa-code"></i> Training Algorithm Overview</div>
+                            <p><strong>Repeat until convergence:</strong></p>
+                            <p>1. Sample a clean image x₀ from the training dataset</p>
+                            <p>2. Sample a random timestep t uniformly from {1, ..., T}</p>
+                            <p>3. Sample random noise ε ~ N(0, I)</p>
+                            <p>4. Create a noisy image xₜ by adding noise to x₀ according to timestep t</p>
+                            <p>5. Train the network to predict ε from xₜ and t</p>
+                            <p>6. Update network weights using gradient descent on the prediction error</p>
+                        </div>
+                        
+                        <p>The loss function is typically a simple mean squared error between the predicted noise and the actual noise that was added:</p>
+                        <p style="text-align: center; margin: 15px 0; font-family: monospace; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 5px;">
+                            L(θ) = E[||ε - εθ(xₜ, t)||²]
+                        </p>
+                        
+                        <p>Once trained, the model can generate new images by starting with random noise and applying the learned denoising process iteratively.</p>
+                    </div>
+                    
+                    <div class="visualization">
+                        <div class="image-box" style="width: 250px; height: 150px; margin: 0 auto;">
+                            <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+                                <div style="text-align: center;">
+                                    <div style="font-size: 1.5rem; color: #4cc9f0;">Training Data</div>
+                                    <div style="margin: 10px 0; color: #ffb703;">↓</div>
+                                    <div style="font-size: 1.2rem;">Add Noise at Random Timestep</div>
+                                    <div style="margin: 10px 0; color: #ffb703;">↓</div>
+                                    <div style="font-size: 1.2rem; color: #4cc9f0;">Neural Network Predicts Noise</div>
+                                    <div style="margin: 10px 0; color: #ffb703;">↓</div>
+                                    <div style="font-size: 1.2rem;">Update Weights Based on Error</div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="step-label">DDPM Training Loop</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Slide 7: Applications -->
+            <div class="slide" id="slide7">
+                <h2 class="slide-title"><i class="fas fa-paint-brush"></i> Applications of Diffusion Models</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p>Diffusion models like DDPM have revolutionized computer graphics and AI image generation with numerous practical applications.</p>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-camera"></i>
+                            <div><strong>Text-to-Image Generation:</strong> Models like DALL-E 2, Stable Diffusion, and Midjourney use diffusion models to create images from text descriptions</div>
+                        </div>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-edit"></i>
+                            <div><strong>Image Editing & Inpainting:</strong> Filling in missing parts of images, removing objects, or modifying specific regions while maintaining realistic context</div>
+                        </div>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-sync-alt"></i>
+                            <div><strong>Image Super-Resolution:</strong> Enhancing low-resolution images to high-resolution versions while preserving details</div>
+                        </div>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-film"></i>
+                            <div><strong>Video Generation:</strong> Extending diffusion models to generate coherent video sequences frame by frame</div>
+                        </div>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-palette"></i>
+                            <div><strong>Style Transfer & Artistic Creation:</strong> Applying artistic styles to images or generating entirely new artistic creations</div>
+                        </div>
+                    </div>
+                    
+                    <div class="visualization">
+                        <div class="diffusion-process">
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1682687982502-1529b3b33f85?ixlib=rb-4.0.3&ixid=M3wxMjA3fDF8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Text-to-Image">
+                                </div>
+                                <div class="step-label">Text-to-Image</div>
+                            </div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1682687220198-88e9bdea9931?ixlib=rb-4.0.3&ixid=M3wxMjA3fDF8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Image Editing">
+                                </div>
+                                <div class="step-label">Image Editing</div>
+                            </div>
+                            
+                            <div class="diffusion-step">
+                                <div class="image-box">
+                                    <img src="https://images.unsplash.com/photo-1682685797366-715d29e33f9d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDF8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=500&q=80" alt="Super-Resolution">
+                                </div>
+                                <div class="step-label">Super-Resolution</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Slide 8: Summary -->
+            <div class="slide" id="slide8">
+                <h2 class="slide-title"><i class="fas fa-trophy"></i> Summary & Key Takeaways</h2>
+                <div class="slide-content">
+                    <div class="text-content">
+                        <p>Let's recap the key concepts we've covered about image diffusion and DDPM:</p>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-check"></i>
+                            <div><strong>Image Diffusion</strong> is a generative modeling technique that adds noise to data gradually, then learns to reverse this process</div>
+                        </div>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-check"></i>
+                            <div>The process has two phases: <strong>forward diffusion</strong> (adding noise) and <strong>reverse diffusion</strong> (learning to remove noise)</div>
+                        </div>
+                        
+                        <div class="key-point">
+                            <i class="fas fa-check"></i>
+                            <div><strong>DDPM (Denoising Diffusion Probabilistic Models)</strong> is a specific, simplified formulation of diffusion models</div>
+                        </div>
+                        
+                        <div class="ddpm-box" style="margin-top: 30px;">
+                            <h3><i class="fas fa-quote-left"></i> Remember the one-sentence summary:</h3>
+                            <div class="ddpm-sentence">
+                                DDPM learns to generate realistic images by training a neural network to reverse a gradual noising process, effectively transforming random noise into structured data through iterative denoising.
+                            </div>
+                        </div>
+                        
+                        <div class="key-point" style="margin-top: 30px;">
+                            <i class="fas fa-lightbulb"></i>
+                            <div>Diffusion models have become a cornerstone of modern AI image generation, powering tools like DALL-E, Stable Diffusion, and Midjourney</div>
+                        </div>
+                        
+                        <p style="margin-top: 20px; text-align: center; font-style: italic; color: #a3d5ff;">
+                            "From noise emerges structure, through the iterative process of learned denoising."
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn btn-prev" id="prev-btn" disabled>
+                <i class="fas fa-chevron-left"></i> Previous
+            </button>
+            
+            <div class="progress-bar">
+                <div class="progress" id="progress-bar"></div>
+            </div>
+            
+            <button class="btn btn-next" id="next-btn">
+                Next <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    </div>
+    
+    <div class="footer">
+        Computer Graphics | Image Diffusion & DDPM Presentation | Created for Undergraduate Education
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const slides = document.querySelectorAll('.slide');
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+            const currentSlideEl = document.getElementById('current-slide');
+            const totalSlidesEl = document.getElementById('total-slides');
+            const progressBar = document.getElementById('progress-bar');
+            
+            let currentSlide = 0;
+            const totalSlides = slides.length;
+            
+            totalSlidesEl.textContent = totalSlides;
+            
+            // Initialize progress bar
+            updateProgressBar();
+            
+            // Show the first slide
+            showSlide(currentSlide);
+            
+            // Next button event
+            nextBtn.addEventListener('click', function() {
+                if (currentSlide < totalSlides - 1) {
+                    currentSlide++;
+                    showSlide(currentSlide);
+                }
+            });
+            
+            // Previous button event
+            prevBtn.addEventListener('click', function() {
+                if (currentSlide > 0) {
+                    currentSlide--;
+                    showSlide(currentSlide);
+                }
+            });
+            
+            // Keyboard navigation
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'ArrowRight' || e.key === ' ') {
+                    // Next slide
+                    if (currentSlide < totalSlides - 1) {
+                        currentSlide++;
+                        showSlide(currentSlide);
+                    }
+                } else if (e.key === 'ArrowLeft') {
+                    // Previous slide
+                    if (currentSlide > 0) {
+                        currentSlide--;
+                        showSlide(currentSlide);
+                    }
+                }
+            });
+            
+            function showSlide(slideIndex) {
+                // Hide all slides
+                slides.forEach(slide => {
+                    slide.classList.remove('active');
+                });
+                
+                // Show the current slide
+                slides[slideIndex].classList.add('active');
+                
+                // Update slide counter
+                currentSlideEl.textContent = slideIndex + 1;
+                
+                // Update button states
+                prevBtn.disabled = slideIndex === 0;
+                nextBtn.disabled = slideIndex === totalSlides - 1;
+                
+                // Update progress bar
+                updateProgressBar();
+                
+                // Scroll to top of slide content
+                slides[slideIndex].scrollTop = 0;
+            }
+            
+            function updateProgressBar() {
+                const progress = ((currentSlide + 1) / totalSlides) * 100;
+                progressBar.style.width = `${progress}%`;
+            }
+            
+            // Add some interactive elements to slides
+            // Visualize forward diffusion on slide 2
+            const forwardDiffusionSlide = document.getElementById('slide2');
+            const imageBoxes = forwardDiffusionSlide.querySelectorAll('.image-box');
+            
+            // Add noise effect to images in the forward diffusion visualization
+            imageBoxes.forEach((box, index) => {
+                if (index > 0) { // Skip the first image (original)
+                    const img = box.querySelector('img');
+                    if (img) {
+                        // Create a canvas to apply noise effect
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        
+                        // Set canvas dimensions
+                        canvas.width = 120;
+                        canvas.height = 120;
+                        
+                        // Draw image
+                        img.style.display = 'none';
+                        box.appendChild(canvas);
+                        
+                        // Apply noise based on index
+                        applyNoiseEffect(canvas, img.src, index * 0.3);
+                    }
+                }
+            });
+            
+            function applyNoiseEffect(canvas, imgSrc, noiseAmount) {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.src = imgSrc;
+                
+                img.onload = function() {
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Draw the original image
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    // Get image data
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const data = imageData.data;
+                    
+                    // Add noise
+                    for (let i = 0; i < data.length; i += 4) {
+                        // Add random noise to each RGB channel
+                        const noise = (Math.random() - 0.5) * noiseAmount * 255;
+                        data[i] = Math.max(0, Math.min(255, data[i] + noise));     // R
+                        data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise)); // G
+                        data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise)); // B
+                    }
+                    
+                    // Put the noisy image data back
+                    ctx.putImageData(imageData, 0, 0);
+                };
+            }
+        });
+    </script>
+</body>
+</html>

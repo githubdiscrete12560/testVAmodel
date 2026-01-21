@@ -1,0 +1,253 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Image Diffusion → Action Diffusion (Undergraduate Lecture)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Reveal.js -->
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/reveal.css">
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js/dist/theme/white.css">
+
+  <style>
+    .small { font-size: 0.7em; }
+    .tiny { font-size: 0.55em; opacity: 0.85; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    code { font-size: 0.9em; }
+  </style>
+</head>
+
+<body>
+<div class="reveal">
+<div class="slides">
+
+<section>
+  <h2>From Image Diffusion to Action Diffusion</h2>
+  <p><strong>Undergraduate Lecture (Image Processing & AI)</strong></p>
+  <p class="small">Created by OpenAI (lecture material)</p>
+</section>
+
+<section>
+  <h3>Learning Goal</h3>
+  <ul class="small">
+    <li>Understand image diffusion (DDPM) conceptually</li>
+    <li>See why the same math applies to actions</li>
+    <li>Understand why NitroGen uses diffusion for control</li>
+  </ul>
+</section>
+
+<section>
+  <h3>What Is Image Diffusion?</h3>
+  <p class="small">
+    Image diffusion generates images by <strong>starting from noise</strong>
+    and <strong>iteratively removing noise</strong>.
+  </p>
+  <pre><code>
+Noise → less noise → structure → clean image
+  </code></pre>
+  <p class="tiny">
+    Key idea: many small corrections are easier than one big prediction.
+  </p>
+</section>
+
+<section>
+  <h3>Forward Process (Training Only)</h3>
+  <p class="small">
+    We deliberately destroy real images by adding Gaussian noise.
+  </p>
+  <pre><code>
+x₀ → x₁ → x₂ → … → xₜ → pure noise
+  </code></pre>
+  <ul class="small">
+    <li>No learning here</li>
+    <li>Just controlled noise injection</li>
+  </ul>
+</section>
+
+<section>
+  <h3>Reverse Process (Learning)</h3>
+  <p class="small">
+    The neural network learns to answer:
+  </p>
+  <blockquote class="small">
+    “Given a noisy image and noise level t, what noise should I remove?”
+  </blockquote>
+  <pre><code>
+xₜ − predicted_noise → xₜ₋₁
+  </code></pre>
+</section>
+
+<section>
+  <h3>What the Model Predicts</h3>
+  <p class="small">
+    The model does <strong>not</strong> predict the image.
+  </p>
+  <p class="small">
+    It predicts the <strong>noise</strong>.
+  </p>
+  <pre><code>
+(noisy image, t) → noise
+  </code></pre>
+  <p class="tiny">
+    This is residual learning, familiar from image denoising.
+  </p>
+</section>
+
+<section>
+  <h3>What Are Diffusion Steps / Bins?</h3>
+  <p class="small">
+    Diffusion time is discretized:
+  </p>
+  <pre><code>
+t ∈ {0, 1, 2, …, T−1}
+  </code></pre>
+  <ul class="small">
+    <li>Each t = one noise level</li>
+    <li>Each bin = one denoising step</li>
+    <li>Example: T = 16 steps</li>
+  </ul>
+</section>
+
+<section>
+  <h3>Why Diffusion Works Well for Images</h3>
+  <ul class="small">
+    <li>Stable training</li>
+    <li>Sharp images</li>
+    <li>Multi-modal outputs (many valid images)</li>
+    <li>No mode collapse</li>
+  </ul>
+</section>
+
+<section>
+  <h3>Key Insight: Diffusion Is Not About Images</h3>
+  <blockquote class="small">
+    Diffusion only requires vectors + noise + denoising.
+  </blockquote>
+  <p class="small">
+    Nothing in the math says “pixels only”.
+  </p>
+</section>
+
+<section>
+  <h3>What Is an Action?</h3>
+  <p class="small">
+    In control tasks, an action is just a vector:
+  </p>
+  <pre><code>
+action ∈ ℝ²¹
+  </code></pre>
+  <p class="small">
+    (joysticks + buttons)
+  </p>
+</section>
+
+<section>
+  <h3>Forward Diffusion on Actions</h3>
+  <p class="small">
+    We corrupt real human actions with noise:
+  </p>
+  <pre><code>
+clean action → noisy action → nonsense action
+  </code></pre>
+  <ul class="small">
+    <li>joystick jitter</li>
+    <li>wrong buttons</li>
+  </ul>
+</section>
+
+<section>
+  <h3>Reverse Diffusion on Actions</h3>
+  <p class="small">
+    The model learns:
+  </p>
+  <blockquote class="small">
+    “Given a noisy action and what I see, how do I fix it?”
+  </blockquote>
+  <pre><code>
+noisy action − predicted_noise → better action
+  </code></pre>
+</section>
+
+<section>
+  <h3>Image vs Action Diffusion</h3>
+  <div class="two small">
+    <div>
+      <strong>Images</strong>
+      <ul>
+        <li>Millions of pixels</li>
+        <li>1000 diffusion steps</li>
+        <li>Spatial structure</li>
+      </ul>
+    </div>
+    <div>
+      <strong>Actions</strong>
+      <ul>
+        <li>21 dimensions</li>
+        <li>16 diffusion steps</li>
+        <li>Smooth motor control</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h3>Why Diffusion Is Ideal for Actions</h3>
+  <ul class="small">
+    <li>Multiple valid actions per scene</li>
+    <li>Smooth joystick trajectories</li>
+    <li>Stable button decisions</li>
+  </ul>
+</section>
+
+<section>
+  <h3>Where Vision Fits (SigLIP2)</h3>
+  <p class="small">
+    Vision encoder provides conditioning:
+  </p>
+  <pre><code>
+image → embedding
+(noisy action, t, embedding) → clean action
+  </code></pre>
+  <p class="tiny">
+    Same idea as text-conditioned image diffusion.
+  </p>
+</section>
+
+<section>
+  <h3>Why NitroGen Uses 16 Steps</h3>
+  <ul class="small">
+    <li>Actions are low-dimensional</li>
+    <li>Behavior is smooth</li>
+    <li>Low latency needed</li>
+  </ul>
+</section>
+
+<section>
+  <h3>Key Takeaway</h3>
+  <blockquote class="small">
+    Diffusion works for actions because actions are continuous vectors that degrade smoothly under noise and can be recovered by iterative denoising, just like images.
+  </blockquote>
+</section>
+
+<section>
+  <h3>Exam-Ready Summary</h3>
+  <p class="small">
+    Image diffusion learns to reverse a noise process step by step.
+    The same math applies to action vectors, enabling stable and human-like control generation.
+  </p>
+</section>
+
+</div>
+</div>
+
+<script src="https://unpkg.com/reveal.js/dist/reveal.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: true
+  });
+</script>
+</body>
+</html>
+
